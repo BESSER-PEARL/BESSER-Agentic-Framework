@@ -244,3 +244,14 @@ type: ``str``
 
 default value: ``None``
 """
+
+BEDROCK_API_KEY = Property('nlp.bedrock.api_key', str, None)
+"""
+Optional Amazon Bedrock API key (``nlp.bedrock.api_key``).
+
+name: ``nlp.bedrock.api_key``
+
+type: ``str``
+
+default value: ``None``
+"""
