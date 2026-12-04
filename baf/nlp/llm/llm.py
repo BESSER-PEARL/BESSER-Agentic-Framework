@@ -27,10 +27,16 @@ class LLMResponse:
     Exactly one of `text` or `tool_calls` should be set:
     - `text` is set when the LLM returned a final answer.
     - `tool_calls` is set (non-empty) when the LLM wants to invoke one or more tools.
+
+    `provider_items` optionally holds provider-native output items that must be sent back
+    verbatim on the next request together with the tool results (e.g. the reasoning and
+    ``function_call`` items of the OpenAI Responses API). Callers that keep the conversation
+    store them on the assistant tool-call message under the ``"provider_items"`` key.
     """
     text: Optional[str] = None
     tool_calls: Optional[list[ToolCall]] = None
     raw: Any = None  # provider-specific raw response, optional
+    provider_items: Optional[list[dict]] = None
 
     def is_final(self) -> bool:
         return self.text is not None and not self.tool_calls

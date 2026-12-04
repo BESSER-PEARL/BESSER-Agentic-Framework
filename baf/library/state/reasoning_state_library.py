@@ -411,14 +411,19 @@ def _execute_tool_calls(
     return results
 
 
-def _assistant_tool_call_message(tool_calls: list[ToolCall]) -> dict:
+def _assistant_tool_call_message(tool_calls: list[ToolCall],
+                                 provider_items: Optional[list[dict]] = None) -> dict:
     """Build the assistant message that records the tool calls the LLM just emitted.
 
     OpenAI's chat format requires the model's tool-call announcement to be
     preserved in the conversation history (with matching tool_call_id values)
     before the tool-result messages.
+
+    If the LLM returned provider-native items to replay (e.g. OpenAI Responses
+    API reasoning + function_call items), they are kept under
+    ``"provider_items"`` so the LLM wrapper can send them back unchanged.
     """
-    return {
+    message = {
         "role": "assistant",
         "content": None,
         "tool_calls": [
@@ -433,6 +438,9 @@ def _assistant_tool_call_message(tool_calls: list[ToolCall]) -> dict:
             for call in tool_calls
         ],
     }
+    if provider_items:
+        message["provider_items"] = provider_items
+    return message
 
 
 def _build_pushback_message(pending: list[Task]) -> str:
@@ -637,7 +645,8 @@ def _run_reasoning_loop(
                     ],
                 },
             ), stream_steps)
-            messages.append(_assistant_tool_call_message(response.tool_calls))
+            messages.append(_assistant_tool_call_message(
+                response.tool_calls, getattr(response, "provider_items", None)))
             tool_results = _execute_tool_calls(
                 response.tool_calls, tools_by_name,
                 session=session, stream_steps=stream_steps, step=step,
