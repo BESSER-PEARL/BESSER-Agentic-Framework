@@ -1,0 +1,86 @@
+Version 4.7.0
+=============
+
+Released: December 8th, 2026
+
+This release adds two NLP integrations: **Jev**, TypeSafe AI's typed decision
+model, which agents can use for intent classification and for decisions with
+calibrated probabilities, and **Amazon Bedrock** as a new LLM provider.
+
+New Features
+------------
+
+Jev (TypeSafe AI)
+~~~~~~~~~~~~~~~~~
+
+:class:`~baf.nlp.jev.jev.Jev` is a client for `Jev <https://docs.typesafe.ai>`_.
+Instead of generating text, Jev answers typed questions about a message and
+returns calibrated probabilities:
+
+- :class:`~baf.nlp.jev.jev.Noul`: a yes/no question, answered with the
+  probability that the condition is true.
+- :class:`~baf.nlp.jev.jev.Choice`: pick one option, answered with the winning
+  option, a probability per option and a confidence.
+- :class:`~baf.nlp.jev.jev.Score`: place the message on an ordered scale,
+  answered with the expected level and a probability per level.
+
+Several questions can be asked about the same message in one request:
+
+.. code:: python
+
+    from baf.nlp.jev.jev import Jev, Noul, Choice, Score
+
+    jev = Jev(agent=agent)
+
+    response = jev.ask(session.event.message, {
+        'refund': Noul('Does the message ask for a refund?'),
+        'department': Choice('Which department should handle this ticket?', ['billing', 'technical']),
+        'urgency': Score('How urgent is this ticket?', ['Can wait', 'This week', 'Today']),
+    })
+    if response['refund'].noul > 0.8:
+        ...
+
+The API key is read from the new ``nlp.typesafe.api_key`` property
+(:obj:`~baf.nlp.TYPESAFE_API_KEY`). Rate limits, overload, timeouts and server
+errors are retried, and other failures raise :class:`~baf.nlp.jev.jev.JevError`.
+See the new :doc:`Jev wiki page <../wiki/nlp/jev>`.
+
+Jev Intent Classifier
+~~~~~~~~~~~~~~~~~~~~~
+
+:class:`~baf.nlp.intent_classifier.jev_intent_classifier.JevIntentClassifier`
+uses Jev to recognize the intent of a message. It asks one Choice question whose
+options are the state's intents, described by their descriptions and some of
+their training sentences, and uses Jev's probabilities as the intent scores.
+An optional *none of the above* option lets the agent fall back when no intent
+fits. Jev does not extract parameters, so they are filled by the agent's NER.
+
+.. code:: python
+
+    from baf.nlp.intent_classifier.intent_classifier_configuration import JevIntentClassifierConfiguration
+
+    agent.set_default_ic_config(JevIntentClassifierConfiguration())
+
+See :ref:`jev-intent-classifier`.
+
+Amazon Bedrock LLM
+~~~~~~~~~~~~~~~~~~
+
+:class:`~baf.nlp.llm.llm_bedrock_api.LLMBedrock` wraps the Amazon Bedrock
+Converse API, so any Bedrock model that supports Converse can be used as an
+agent LLM. Credentials and region come from the standard boto3 configuration,
+or from a Bedrock API key set in the new ``nlp.bedrock.api_key`` property
+(:obj:`~baf.nlp.BEDROCK_API_KEY`) or the ``AWS_BEARER_TOKEN_BEDROCK``
+environment variable. ``boto3`` is added to the ``llms`` extra.
+
+Fixes
+-----
+
+- Restored the "…" and "—" characters in the LLM wiki page, which had been
+  saved with the wrong encoding.
+
+Examples
+--------
+
+- ``jev_agent``: a support agent that uses Jev to recognize the user's intent,
+  then to route the ticket (refund or not, department, urgency).
