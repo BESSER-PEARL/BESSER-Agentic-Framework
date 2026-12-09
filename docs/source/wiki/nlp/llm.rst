@@ -89,6 +89,32 @@ It is also possible to only add context information for a specific prompt:
         answer = gpt.predict(session=session.message, system_message=f'Start your response using the name of the user which is {user_name}')
         session.reply(answer)
 
+.. _llm-openai-responses-api:
+
+OpenAI Responses API
+~~~~~~~~~~~~~~~~~~~~
+
+By default, :class:`~baf.nlp.llm.llm_openai_api.LLMOpenAI` calls the OpenAI Chat Completions API. Some OpenAI models
+accept function tools only through the `Responses API <https://platform.openai.com/docs/api-reference/responses>`_,
+so they cannot be used in a :doc:`reasoning state <../reasoning/reasoning_state>` through Chat Completions. To use the
+Responses API instead, add ``"api": "responses"`` to the LLM parameters:
+
+.. code:: python
+
+    llm = LLMOpenAI(agent=agent, name='your-model-id',
+                    parameters={'api': 'responses', 'reasoning_effort': 'low'})
+
+The ``"api"`` key only selects the API and is not sent to OpenAI. The other parameters are forwarded to
+``responses.create``. For convenience, the Chat Completions names ``reasoning_effort`` and ``max_tokens`` /
+``max_completion_tokens`` are translated to ``reasoning={"effort": ...}`` and ``max_output_tokens``. All the LLM
+methods (``predict``, ``chat``, ``predict_with_tools`` and ``intent_classification``) follow this setting. In a
+reasoning state, the reasoning and function call items returned by the model are sent back together with the tool
+results, as the Responses API requires.
+
+Without the ``"api"`` key (or with ``"api": "chat_completions"``) nothing changes. The Responses API is only available
+in :class:`~baf.nlp.llm.llm_openai_api.LLMOpenAI` (not in the other OpenAI-compatible wrappers) and needs
+``openai>=1.66``.
+
 Available LLMs
 --------------
 
